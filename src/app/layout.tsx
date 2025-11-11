@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { SessionProvider } from "@/components/providers/SessionProvider";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -14,19 +15,19 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "TetaKas - POS Offline untuk Warung | Kasir, Inventory & HRIS",
+  title: "Tetakas.com - POS Offline untuk Warung | Kasir, Inventory & HRIS",
   description: "Platform lengkap untuk kelola warung: POS offline-first, inventory otomatis, dan HRIS. Tetap jalan meski internet mati! Mulai gratis 7 hari. Cocok untuk warteg, RM Padang, kafe.",
   keywords: ["pos indonesia", "kasir digital", "sistem pos offline", "inventory warung", "hris warung", "warteg", "rm padang", "kafe", "mojokerto"],
-  authors: [{ name: "TetaKas" }],
+  authors: [{ name: "Tetakas.com" }],
   openGraph: {
-    title: "TetaKas - POS Offline untuk Warung",
+    title: "Tetakas.com - POS Offline untuk Warung",
     description: "Warung tetap jalan meski internet mati. Platform all-in-one untuk kasir, stock, dan karyawan.",
     type: "website",
     locale: "id_ID",
   },
   twitter: {
     card: "summary_large_image",
-    title: "TetaKas - POS Offline untuk Warung",
+    title: "Tetakas.com - POS Offline untuk Warung",
     description: "Warung tetap jalan meski internet mati. Platform all-in-one untuk kasir, stock, dan karyawan.",
   },
 };
@@ -37,11 +38,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="id">
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        {children}
+        <SessionProvider>
+          {children}
+        </SessionProvider>
       </body>
     </html>
   );

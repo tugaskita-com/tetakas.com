@@ -64,7 +64,7 @@ export const ProblemSection: React.FC = () => {
               viewport={{ once: true }}
               transition={{ delay: index * 0.1 }}
             >
-              <Card hover className="h-full">
+              <Card className="h-full">
                 <div className={`w-16 h-16 ${problem.bgColor} rounded-2xl flex items-center justify-center mb-4`}>
                   <problem.icon className={`w-8 h-8 ${problem.color}`} />
                 </div>

@@ -93,7 +93,6 @@ export const PricingSection: React.FC = () => {
               )}
 
               <Card
-                hover
                 className={`h-full ${
                   tier.popular
                     ? 'border-2 border-primary-500 shadow-medium scale-105'
@@ -124,8 +123,7 @@ export const PricingSection: React.FC = () => {
                 </ul>
 
                 <Button
-                  variant={tier.popular ? 'primary' : 'outline'}
-                  size="lg"
+                  variant={tier.popular ? 'default' : 'outline'}
                   className="w-full"
                 >
                   {tier.cta}

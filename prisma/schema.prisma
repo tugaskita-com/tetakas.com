@@ -1,0 +1,401 @@
+// Tetakas.com - POS & Inventory Management System
+// Prisma Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ========================================
+// OUTLET & USER MANAGEMENT
+// ========================================
+
+model Outlet {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  type            String
+  address         String?  @db.Text
+  city            String?
+  province        String?
+  postalCode      String?  @map("postal_code")
+  phone           String?
+  email           String?
+  operatingHours  Json?    @map("operating_hours")
+  logoUrl         String?  @map("logo_url")
+  settings        Json?
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  users            User[]
+  categories       Category[]
+  menuItems        MenuItem[]
+  transactions     Transaction[]
+  stockMovements   StockMovement[]
+  maintenanceLogs  MaintenanceLog[]
+  stockOpnames     StockOpname[]
+  syncQueue        SyncQueue[]
+
+  @@map("outlets")
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  outletId        String?   @map("outlet_id") @db.Uuid
+  name            String
+  email           String    @unique
+  password        String
+  role            UserRole  @default(CASHIER)
+  phone           String
+  active          Boolean   @default(true)
+  emailVerified   DateTime? @map("email_verified")
+  verificationToken String? @unique @map("verification_token")
+  resetToken      String?   @unique @map("reset_token")
+  resetTokenExpiry DateTime? @map("reset_token_expiry")
+  lastLogin       DateTime? @map("last_login")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  outlet           Outlet?         @relation(fields: [outletId], references: [id])
+  sessions         UserSession[]
+  transactions     Transaction[]   @relation("CashierTransactions")
+  voidedTransactions Transaction[] @relation("VoidedTransactions")
+  stockMovements   StockMovement[]
+  stockOpnames     StockOpname[]
+
+  @@index([outletId])
+  @@map("users")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  OUTLET_OWNER
+  MANAGER
+  CASHIER
+  STAFF
+}
+
+model UserSession {
+  id              BigInt    @id @default(autoincrement())
+  userId          String    @map("user_id") @db.Uuid
+  deviceId        String    @map("device_id")
+  sessionToken    String    @unique @map("session_token")
+  startedAt       DateTime  @default(now()) @map("started_at")
+  endedAt         DateTime? @map("ended_at")
+  openingBalance  Decimal?  @map("opening_balance") @db.Decimal(15, 2)
+  closingBalance  Decimal?  @map("closing_balance") @db.Decimal(15, 2)
+  actualBalance   Decimal?  @map("actual_balance") @db.Decimal(15, 2)
+  notes           Json?
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionToken])
+  @@map("user_sessions")
+}
+
+// ========================================
+// MENU & CATEGORY
+// ========================================
+
+model Category {
+  id          String   @id @default(uuid()) @db.Uuid
+  outletId    String   @map("outlet_id") @db.Uuid
+  name        String
+  icon        String?
+  orderIndex  Int      @default(0) @map("order_index")
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  outlet    Outlet     @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  menuItems MenuItem[]
+
+  @@index([outletId])
+  @@map("categories")
+}
+
+model MenuItem {
+  id                 String    @id @default(uuid()) @db.Uuid
+  outletId           String    @map("outlet_id") @db.Uuid
+  categoryId         String    @map("category_id") @db.Uuid
+  name               String
+  description        String?   @db.Text
+  price              Decimal   @db.Decimal(15, 2)
+  costPrice          Decimal?  @map("cost_price") @db.Decimal(15, 2)
+  stockQuantity      Decimal   @default(0) @map("stock_quantity") @db.Decimal(15, 3)
+  stockUnit          String    @default("pcs") @map("stock_unit")
+  minStockThreshold  Decimal?  @map("min_stock_threshold") @db.Decimal(15, 3)
+  imageUrl           String?   @map("image_url")
+  active             Boolean   @default(true)
+  deleted            Boolean   @default(false)
+  metadata           Json?
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  deletedAt          DateTime? @map("deleted_at")
+
+  // Relations
+  outlet             Outlet              @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  category           Category            @relation(fields: [categoryId], references: [id])
+  transactionItems   TransactionItem[]
+  stockMovements     StockMovement[]
+  stockOpnameItems   StockOpnameItem[]
+
+  @@index([outletId])
+  @@index([categoryId])
+  @@index([deleted])
+  @@map("menu_items")
+}
+
+// ========================================
+// TRANSACTIONS
+// ========================================
+
+model Transaction {
+  id               BigInt            @id @default(autoincrement())
+  outletId         String            @map("outlet_id") @db.Uuid
+  transactionCode  String            @unique @map("transaction_code")
+  transactionDate  DateTime          @map("transaction_date")
+  subtotal         Decimal           @db.Decimal(15, 2)
+  discountAmount   Decimal           @default(0) @map("discount_amount") @db.Decimal(15, 2)
+  taxAmount        Decimal           @default(0) @map("tax_amount") @db.Decimal(15, 2)
+  totalAmount      Decimal           @map("total_amount") @db.Decimal(15, 2)
+  paymentMethod    PaymentMethod     @map("payment_method")
+  paymentAmount    Decimal           @map("payment_amount") @db.Decimal(15, 2)
+  changeAmount     Decimal           @default(0) @map("change_amount") @db.Decimal(15, 2)
+  status           TransactionStatus @default(COMPLETED)
+  voidReason       String?           @map("void_reason")
+  voidBy           String?           @map("void_by") @db.Uuid
+  voidAt           DateTime?         @map("void_at")
+  cashierId        String            @map("cashier_id") @db.Uuid
+  notes            String?           @db.Text
+  deviceId         String?           @map("device_id")
+  synced           Boolean           @default(false)
+  syncedAt         DateTime?         @map("synced_at")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  // Relations
+  outlet          Outlet             @relation(fields: [outletId], references: [id])
+  cashier         User               @relation("CashierTransactions", fields: [cashierId], references: [id])
+  voidedBy        User?              @relation("VoidedTransactions", fields: [voidBy], references: [id])
+  items           TransactionItem[]
+  stockMovements  StockMovement[]
+
+  @@index([outletId])
+  @@index([cashierId])
+  @@index([transactionDate])
+  @@index([status])
+  @@index([synced])
+  @@map("transactions")
+}
+
+enum PaymentMethod {
+  CASH
+  DEBIT_CARD
+  CREDIT_CARD
+  E_WALLET
+  QRIS
+  BANK_TRANSFER
+}
+
+enum TransactionStatus {
+  COMPLETED
+  VOIDED
+  PENDING
+}
+
+model TransactionItem {
+  id             BigInt  @id @default(autoincrement())
+  transactionId  BigInt  @map("transaction_id")
+  menuItemId     String  @map("menu_item_id") @db.Uuid
+  itemName       String  @map("item_name")
+  quantity       Decimal @db.Decimal(15, 3)
+  unitPrice      Decimal @map("unit_price") @db.Decimal(15, 2)
+  subtotal       Decimal @db.Decimal(15, 2)
+  notes          String? @db.Text
+
+  // Relations
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  menuItem    MenuItem    @relation(fields: [menuItemId], references: [id])
+
+  @@index([transactionId])
+  @@index([menuItemId])
+  @@map("transaction_items")
+}
+
+// ========================================
+// STOCK MANAGEMENT
+// ========================================
+
+model StockMovement {
+  id            BigInt           @id @default(autoincrement())
+  outletId      String           @map("outlet_id") @db.Uuid
+  menuItemId    String           @map("menu_item_id") @db.Uuid
+  movementType  StockMovementType @map("movement_type")
+  quantity      Decimal          @db.Decimal(15, 3)
+  stockBefore   Decimal          @map("stock_before") @db.Decimal(15, 3)
+  stockAfter    Decimal          @map("stock_after") @db.Decimal(15, 3)
+  unitCost      Decimal?         @map("unit_cost") @db.Decimal(15, 2)
+  referenceType String?          @map("reference_type")
+  referenceId   BigInt?          @map("reference_id")
+  reason        String?          @db.Text
+  notes         String?          @db.Text
+  performedBy   String           @map("performed_by") @db.Uuid
+  synced        Boolean          @default(false)
+  syncedAt      DateTime?        @map("synced_at")
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  // Relations
+  outlet      Outlet      @relation(fields: [outletId], references: [id])
+  menuItem    MenuItem    @relation(fields: [menuItemId], references: [id])
+  user        User        @relation(fields: [performedBy], references: [id])
+  transaction Transaction? @relation(fields: [referenceId], references: [id])
+
+  @@index([outletId])
+  @@index([menuItemId])
+  @@index([movementType])
+  @@index([synced])
+  @@map("stock_movements")
+}
+
+enum StockMovementType {
+  IN
+  OUT
+  ADJUSTMENT
+  OPNAME
+  SALE
+  RETURN
+  WASTE
+}
+
+model StockOpname {
+  id                    BigInt             @id @default(autoincrement())
+  outletId              String             @map("outlet_id") @db.Uuid
+  opnameCode            String             @unique @map("opname_code")
+  opnameDate            DateTime           @map("opname_date")
+  conductedBy           String             @map("conducted_by") @db.Uuid
+  totalItemsChecked     Int                @default(0) @map("total_items_checked")
+  itemsMatched          Int                @default(0) @map("items_matched")
+  itemsDiscrepancy      Int                @default(0) @map("items_discrepancy")
+  totalDifferenceValue  Decimal            @default(0) @map("total_difference_value") @db.Decimal(15, 2)
+  notes                 String?            @db.Text
+  status                StockOpnameStatus  @default(DRAFT)
+  synced                Boolean            @default(false)
+  syncedAt              DateTime?          @map("synced_at")
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+
+  // Relations
+  outlet  Outlet            @relation(fields: [outletId], references: [id])
+  user    User              @relation(fields: [conductedBy], references: [id])
+  items   StockOpnameItem[]
+
+  @@index([outletId])
+  @@index([status])
+  @@index([synced])
+  @@map("stock_opnames")
+}
+
+enum StockOpnameStatus {
+  DRAFT
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model StockOpnameItem {
+  id              BigInt   @id @default(autoincrement())
+  stockOpnameId   BigInt   @map("stock_opname_id")
+  menuItemId      String   @map("menu_item_id") @db.Uuid
+  itemName        String   @map("item_name")
+  systemStock     Decimal  @map("system_stock") @db.Decimal(15, 3)
+  physicalStock   Decimal  @map("physical_stock") @db.Decimal(15, 3)
+  difference      Decimal  @db.Decimal(15, 3)
+  unitCost        Decimal  @map("unit_cost") @db.Decimal(15, 2)
+  differenceValue Decimal  @map("difference_value") @db.Decimal(15, 2)
+  notes           String?  @db.Text
+
+  // Relations
+  stockOpname StockOpname @relation(fields: [stockOpnameId], references: [id], onDelete: Cascade)
+  menuItem    MenuItem    @relation(fields: [menuItemId], references: [id])
+
+  @@index([stockOpnameId])
+  @@index([menuItemId])
+  @@map("stock_opname_items")
+}
+
+// ========================================
+// SYSTEM & SYNC
+// ========================================
+
+model MaintenanceLog {
+  id                  BigInt            @id @default(autoincrement())
+  outletId            String            @map("outlet_id") @db.Uuid
+  maintenanceType     MaintenanceType   @map("maintenance_type")
+  status              MaintenanceStatus
+  startedAt           DateTime          @default(now()) @map("started_at")
+  completedAt         DateTime?         @map("completed_at")
+  totalRecordsSynced  Int               @default(0) @map("total_records_synced")
+  syncSummary         Json?             @map("sync_summary")
+  errors              Json?
+  triggeredBy         String            @map("triggered_by")
+
+  // Relations
+  outlet Outlet @relation(fields: [outletId], references: [id])
+
+  @@index([outletId])
+  @@index([maintenanceType])
+  @@map("maintenance_logs")
+}
+
+enum MaintenanceType {
+  SYNC
+  BACKUP
+  CLEANUP
+  MIGRATION
+}
+
+enum MaintenanceStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model SyncQueue {
+  id         BigInt     @id @default(autoincrement())
+  outletId   String     @map("outlet_id") @db.Uuid
+  entityType String     @map("entity_type")
+  entityId   String     @map("entity_id")
+  action     SyncAction
+  payload    Json
+  retryCount Int        @default(0) @map("retry_count")
+  maxRetries Int        @default(3) @map("max_retries")
+  synced     Boolean    @default(false)
+  syncedAt   DateTime?  @map("synced_at")
+  lastError  String?    @db.Text @map("last_error")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  outlet Outlet @relation(fields: [outletId], references: [id])
+
+  @@index([outletId])
+  @@index([synced])
+  @@index([entityType])
+  @@map("sync_queue")
+}
+
+enum SyncAction {
+  CREATE
+  UPDATE
+  DELETE
+}

@@ -72,7 +72,7 @@ export const SolutionSection: React.FC = () => {
               viewport={{ once: true }}
               transition={{ delay: index * 0.2 }}
             >
-              <Card hover className="h-full">
+              <Card className="h-full">
                 {/* Icon Header */}
                 <div className={`w-16 h-16 bg-gradient-to-br ${solution.gradient} rounded-2xl flex items-center justify-center mb-6 shadow-lg`}>
                   <solution.icon className="w-8 h-8 text-white" />

@@ -88,7 +88,7 @@ export const PromoModal: React.FC<PromoModalProps> = ({ promoData }) => {
               transition={{ type: 'spring', duration: 0.5 }}
               className="pointer-events-auto w-full max-w-md"
             >
-              <Card className="relative overflow-hidden border-2 border-primary-500 shadow-2xl">
+              <Card className="relative overflow-hidden border-2 border-primary-500 shadow-2xl p-0 bg-white">
                 {/* Close Button */}
                 <button
                   onClick={handleClose}
@@ -98,30 +98,6 @@ export const PromoModal: React.FC<PromoModalProps> = ({ promoData }) => {
                   <X className="w-5 h-5 text-gray-600" />
                 </button>
 
-                {/* Decorative Elements */}
-                <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-br from-primary-500 via-orange-500 to-red-500 opacity-10" />
-                <motion.div
-                  animate={{
-                    rotate: [0, 360],
-                  }}
-                  transition={{
-                    duration: 20,
-                    repeat: Infinity,
-                    ease: 'linear',
-                  }}
-                  className="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-primary-400 to-orange-400 rounded-full opacity-20 blur-3xl"
-                />
-                <motion.div
-                  animate={{
-                    rotate: [360, 0],
-                  }}
-                  transition={{
-                    duration: 15,
-                    repeat: Infinity,
-                    ease: 'linear',
-                  }}
-                  className="absolute -bottom-20 -left-20 w-40 h-40 bg-gradient-to-tr from-orange-400 to-red-400 rounded-full opacity-20 blur-3xl"
-                />
 
                 <div className="relative p-8">
                   {/* Header with Badge */}
@@ -160,7 +136,7 @@ export const PromoModal: React.FC<PromoModalProps> = ({ promoData }) => {
                   >
                     <div className="flex items-center justify-center space-x-2 mb-2">
                       <TrendingUp className="w-6 h-6 text-primary-500" />
-                      <h2 className="text-3xl font-bold text-gray-900">
+                      <h2 className="text-3xl font-bold text-gray-900 mb-2">
                         Paket {promo.name}
                       </h2>
                       <Star className="w-6 h-6 text-orange-500 fill-current" />
@@ -222,7 +198,7 @@ export const PromoModal: React.FC<PromoModalProps> = ({ promoData }) => {
                     transition={{ delay: 0.8 }}
                   >
                     <Button
-                      variant="primary"
+                      variant="default"
                       size="lg"
                       className="w-full text-lg font-bold shadow-lg hover:shadow-xl transition-shadow"
                       onClick={handleCTA}

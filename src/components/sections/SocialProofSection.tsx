@@ -44,7 +44,7 @@ export const SocialProofSection: React.FC = () => {
   ];
 
   return (
-    <section className="py-16 bg-white border-y border-gray-100">
+    <section className="py-20 bg-white border-y border-gray-100">
       <Container>
         <motion.div
           initial={{ opacity: 0, y: 20 }}
