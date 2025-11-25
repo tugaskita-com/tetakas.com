@@ -14,21 +14,30 @@ datasource db {
 // OUTLET & USER MANAGEMENT
 // ========================================
 
+enum OutletType {
+  WARTEG
+  RM_PADANG
+  CAFE
+  RUMAH_MAKAN
+  KEDAI_KOPI
+  OTHER
+}
+
 model Outlet {
-  id              String   @id @default(uuid()) @db.Uuid
+  id              String      @id @default(uuid()) @db.Uuid
   name            String
-  type            String
-  address         String?  @db.Text
+  type            OutletType  @default(OTHER)
+  address         String?     @db.Text
   city            String?
   province        String?
-  postalCode      String?  @map("postal_code")
+  postalCode      String?     @map("postal_code")
   phone           String?
   email           String?
-  operatingHours  Json?    @map("operating_hours")
-  logoUrl         String?  @map("logo_url")
+  operatingHours  Json?       @map("operating_hours")
+  logoUrl         String?     @map("logo_url")
   settings        Json?
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
 
   // Relations
   users            User[]
@@ -39,6 +48,7 @@ model Outlet {
   maintenanceLogs  MaintenanceLog[]
   stockOpnames     StockOpname[]
   syncQueue        SyncQueue[]
+  subscriptions    Subscription[]
 
   @@map("outlets")
 }
@@ -75,9 +85,7 @@ model User {
 enum UserRole {
   SUPER_ADMIN
   OUTLET_OWNER
-  MANAGER
   CASHIER
-  STAFF
 }
 
 model UserSession {
@@ -175,6 +183,7 @@ model Transaction {
   voidBy           String?           @map("void_by") @db.Uuid
   voidAt           DateTime?         @map("void_at")
   cashierId        String            @map("cashier_id") @db.Uuid
+  customerName     String?           @map("customer_name")
   notes            String?           @db.Text
   deviceId         String?           @map("device_id")
   synced           Boolean           @default(false)
@@ -398,4 +407,44 @@ enum SyncAction {
   CREATE
   UPDATE
   DELETE
+}
+
+// ========================================
+// SUBSCRIPTIONS
+// ========================================
+
+enum SubscriptionTier {
+  BASIC
+  BUSINESS
+  PREMIUM
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  TRIAL
+}
+
+model Subscription {
+  id              String              @id @default(uuid()) @db.Uuid
+  outletId        String              @map("outlet_id") @db.Uuid
+  tier            SubscriptionTier    @default(BASIC)
+  status          SubscriptionStatus  @default(TRIAL)
+  startDate       DateTime            @default(now()) @map("start_date")
+  endDate         DateTime            @map("end_date")
+  price           Decimal             @db.Decimal(15, 2)
+  paymentMethod   String?             @map("payment_method")
+  paymentProof    String?             @map("payment_proof")
+  autoRenew       Boolean             @default(false) @map("auto_renew")
+  notes           String?             @db.Text
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  // Relations
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@index([outletId])
+  @@index([status])
+  @@map("subscriptions")
 }

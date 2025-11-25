@@ -34,12 +34,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Update user - mark as verified and remove verification token
+    // Update user - mark as verified, activate, and remove verification token
     await prisma.user.update({
       where: { id: user.id },
       data: {
         emailVerified: new Date(),
         verificationToken: null,
+        active: true, // Activate user after email verification
       },
     });
 
@@ -48,7 +49,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Email berhasil diverifikasi! Silakan login.',
+      message: 'Email berhasil diverifikasi! Silakan login untuk melanjutkan setup warung Anda.',
+      redirectTo: '/', // Redirect to login page
     });
   } catch (error) {
     console.error('Email verification error:', error);

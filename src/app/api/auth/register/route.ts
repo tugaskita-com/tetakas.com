@@ -54,16 +54,16 @@ export async function POST(request: NextRequest) {
     // Generate verification token
     const verificationToken = generateToken();
 
-    // Create user
+    // Create user (inactive until email verified)
     const user = await prisma.user.create({
       data: {
         name,
         email,
         password: hashedPassword,
-        phone,
+        phone: phone || '',
         verificationToken,
         role: 'OUTLET_OWNER', // Default role untuk user baru
-        active: true,
+        active: false, // Will be activated after email verification
       },
     });
 

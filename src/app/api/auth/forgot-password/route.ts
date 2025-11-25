@@ -35,15 +35,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { email, recaptchaToken } = validatedFields.data;
+    const { email } = validatedFields.data;
+    const recaptchaToken = (body as { recaptchaToken?: string }).recaptchaToken;
 
-    // Verify reCAPTCHA
-    const recaptchaResult = await verifyRecaptcha(recaptchaToken);
-    if (!recaptchaResult.success) {
-      return NextResponse.json(
-        { error: 'Verifikasi reCAPTCHA gagal' },
-        { status: 400 }
-      );
+    // Verify reCAPTCHA if token provided
+    if (recaptchaToken) {
+      const recaptchaResult = await verifyRecaptcha(recaptchaToken);
+      if (!recaptchaResult) {
+        return NextResponse.json(
+          { error: 'Verifikasi reCAPTCHA gagal' },
+          { status: 400 }
+        );
+      }
     }
 
     // Find user

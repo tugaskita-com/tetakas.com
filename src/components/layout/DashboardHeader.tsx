@@ -38,6 +38,9 @@ export function DashboardHeader({ outletName }: DashboardHeaderProps) {
             <p className="text-sm text-gray-600">{outletName}</p>
           </div>
           <div className="flex items-center gap-3">
+            <Button variant="default" onClick={() => window.location.href = '/kasir'}>
+              🧾 POS Kasir
+            </Button>
             <Button variant="outline" onClick={() => window.location.href = '/'}>
               Beranda
             </Button>
