@@ -18,11 +18,13 @@ import {
   Upload,
   DollarSign,
   Box,
+  Settings,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/badge';
+import { StockAdjustModal } from '@/components/inventory/StockAdjustModal';
 
 // Types
 interface Category {
@@ -38,6 +40,7 @@ interface MenuItem {
   price: number;
   costPrice?: number;
   stockQuantity: number;
+  stockUnit?: string;
   minStockThreshold?: number;
   imageUrl?: string;
   active: boolean;
@@ -62,6 +65,8 @@ export default function MenuManagementPage() {
   const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showStockAdjustModal, setShowStockAdjustModal] = useState(false);
+  const [itemToAdjust, setItemToAdjust] = useState<any>(null);
 
   // Form states
   const [formData, setFormData] = useState({
@@ -90,6 +95,18 @@ export default function MenuManagementPage() {
         const data = await res.json();
         if (data.success) {
           setCategories(data.data);
+
+          // Sync to IndexedDB
+          if (typeof window !== 'undefined') {
+            const { db } = await import('@/lib/db');
+            for (const cat of data.data) {
+              await db.categories.put({
+                ...cat,
+                createdAt: new Date(cat.createdAt),
+                updatedAt: new Date(cat.updatedAt),
+              });
+            }
+          }
         }
       } catch (error) {
         console.error('Failed to fetch categories:', error);
@@ -111,9 +128,23 @@ export default function MenuManagementPage() {
 
       const res = await fetch(`/api/menu-items?${params}`);
       const data = await res.json();
+
       if (data.success) {
         setMenuItems(data.data);
         setFilteredItems(data.data);
+
+        // Sync to IndexedDB in background for offline/stock adjustment
+        if (typeof window !== 'undefined') {
+          const { db } = await import('@/lib/db');
+          for (const item of data.data) {
+            await db.menuItems.put({
+              ...item,
+              createdAt: new Date(item.createdAt),
+              updatedAt: new Date(item.updatedAt),
+              deletedAt: item.deletedAt ? new Date(item.deletedAt) : null,
+            });
+          }
+        }
       }
     } catch (error) {
       console.error('Failed to fetch menu items:', error);
@@ -479,23 +510,43 @@ export default function MenuManagementPage() {
                     </div>
 
                     {/* Actions */}
-                    <div className="flex gap-2">
+                    <div className="flex flex-col gap-2">
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 hover:border-primary-500 hover:text-primary-500"
+                          onClick={() => handleOpenEditModal(item)}
+                        >
+                          <Edit className="w-4 h-4 mr-1" />
+                          Edit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="hover:border-red-500 hover:text-red-500"
+                          onClick={() => handleDelete(item.id)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
                       <Button
                         variant="outline"
                         size="sm"
-                        className="flex-1 hover:border-primary-500 hover:text-primary-500"
-                        onClick={() => handleOpenEditModal(item)}
+                        className="w-full hover:border-blue-500 hover:text-blue-500"
+                        onClick={() => {
+                          setItemToAdjust({
+                            id: item.id,
+                            name: item.name,
+                            stockQuantity: item.stockQuantity,
+                            stockUnit: item.stockUnit || 'pcs',
+                            minStockThreshold: item.minStockThreshold || null,
+                          });
+                          setShowStockAdjustModal(true);
+                        }}
                       >
-                        <Edit className="w-4 h-4 mr-1" />
-                        Edit
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="hover:border-red-500 hover:text-red-500"
-                        onClick={() => handleDelete(item.id)}
-                      >
-                        <Trash2 className="w-4 h-4" />
+                        <Settings className="w-4 h-4 mr-1" />
+                        Sesuaikan Stock
                       </Button>
                     </div>
                   </div>
@@ -688,6 +739,31 @@ export default function MenuManagementPage() {
           </motion.div>
         </div>
       )}
+
+      {/* Stock Adjustment Modal */}
+      <StockAdjustModal
+        isOpen={showStockAdjustModal}
+        onClose={() => {
+          setShowStockAdjustModal(false);
+          setItemToAdjust(null);
+        }}
+        menuItem={itemToAdjust}
+        onSuccess={async (newQuantity: number) => {
+          // Update local state immediately without refetching from API
+          if (itemToAdjust) {
+            setMenuItems(prev => prev.map(item =>
+              item.id === itemToAdjust.id
+                ? { ...item, stockQuantity: newQuantity }
+                : item
+            ));
+            setFilteredItems(prev => prev.map(item =>
+              item.id === itemToAdjust.id
+                ? { ...item, stockQuantity: newQuantity }
+                : item
+            ));
+          }
+        }}
+      />
     </div>
   );
 }

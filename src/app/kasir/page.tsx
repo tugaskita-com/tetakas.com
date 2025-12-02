@@ -8,6 +8,11 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/badge';
 import { Receipt as ReceiptComponent } from '@/components/kasir/Receipt';
+import { ShiftStartModal } from '@/components/shift/ShiftStartModal';
+import { ShiftEndModal } from '@/components/shift/ShiftEndModal';
+import { useStore } from '@/store/useStore';
+import { useNetworkStatus } from '@/hooks/useNetworkStatus';
+import { showSuccess, showError } from '@/lib/toast';
 import {
   ShoppingCart,
   Trash2,
@@ -22,6 +27,7 @@ import {
   WifiOff,
   CloudOff,
   RefreshCw,
+  Clock,
 } from 'lucide-react';
 
 // Offline helpers - temporarily disabled for build
@@ -93,6 +99,10 @@ export default function KasirPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
 
+  // Zustand store
+  const { user, activeShift, setUser, isOnline: storeIsOnline } = useStore();
+  useNetworkStatus(); // Initialize network status monitoring
+
   // States
   const [categories, setCategories] = useState<Category[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
@@ -112,6 +122,50 @@ export default function KasirPage() {
   const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
   const [showReceipt, setShowReceipt] = useState(false);
   const [syncing, setSyncing] = useState(false);
+
+  // Shift management states
+  const [showShiftStartModal, setShowShiftStartModal] = useState(false);
+  const [showShiftEndModal, setShowShiftEndModal] = useState(false);
+
+  // Sync user data to Zustand store
+  useEffect(() => {
+    if (session?.user) {
+      setUser({
+        id: session.user.id,
+        name: session.user.name || '',
+        email: session.user.email || '',
+        role: session.user.role as any,
+        outletId: session.user.outletId || '',
+      });
+    }
+  }, [session, setUser]);
+
+  // Check for active shift on mount
+  useEffect(() => {
+    const checkActiveShift = async () => {
+      if (!session?.user?.id) return;
+
+      try {
+        const response = await fetch(`/api/shifts/active?userId=${session.user.id}`);
+        const data = await response.json();
+
+        if (data.hasActiveShift && data.shift) {
+          const shiftData = {
+            ...data.shift,
+            startTime: new Date(data.shift.startTime),
+          };
+          useStore.getState().setActiveShift(shiftData);
+        } else if (session.user.role === 'CASHIER' && !activeShift) {
+          // Auto-prompt cashier to start shift
+          setShowShiftStartModal(true);
+        }
+      } catch (error) {
+        console.error('Error checking active shift:', error);
+      }
+    };
+
+    checkActiveShift();
+  }, [session]);
 
   // Check online status
   useEffect(() => {
@@ -513,6 +567,36 @@ export default function KasirPage() {
 
         {/* Main Content */}
         <div className="container mx-auto px-4 py-6 relative z-10">
+          {/* Shift Indicator */}
+          {activeShift && (
+            <div className="mb-4 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded-xl p-4 shadow-soft">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                  <div>
+                    <div className="text-sm font-semibold text-green-800 flex items-center gap-2">
+                      <Clock size={16} />
+                      Shift Aktif - {activeShift.userName}
+                    </div>
+                    <div className="text-xs text-green-600 mt-0.5">
+                      Dimulai {new Date(activeShift.startTime).toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })} • Saldo Awal: Rp {activeShift.openingBalance.toLocaleString('id-ID')}
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  onClick={() => setShowShiftEndModal(true)}
+                  size="sm"
+                  className="bg-red-600 hover:bg-red-700 text-white"
+                >
+                  Tutup Shift
+                </Button>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left: Menu Items */}
             <div className="lg:col-span-2 space-y-4">
@@ -849,6 +933,17 @@ export default function KasirPage() {
           onClose={() => setShowReceipt(false)}
         />
       )}
+
+      {/* Shift Modals */}
+      <ShiftStartModal
+        isOpen={showShiftStartModal}
+        onClose={() => setShowShiftStartModal(false)}
+        outletId={session?.user?.outletId || undefined}
+      />
+      <ShiftEndModal
+        isOpen={showShiftEndModal}
+        onClose={() => setShowShiftEndModal(false)}
+      />
     </>
   );
 }

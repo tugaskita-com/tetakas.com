@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/badge';
+import { VoidTransactionModal } from '@/components/transactions/VoidTransactionModal';
 import * as XLSX from 'xlsx';
 import {
   Search,
@@ -23,6 +24,7 @@ import {
   X,
   Wallet,
   FileSpreadsheet,
+  Ban,
 } from 'lucide-react';
 
 interface Transaction {
@@ -37,6 +39,7 @@ interface Transaction {
   changeAmount: number;
   customerName?: string;
   notes?: string;
+  status?: string;
   createdAt: string;
   cashier: {
     id: string;
@@ -87,6 +90,8 @@ export default function TransactionsPage() {
   const [endDate, setEndDate] = useState('');
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
+  const [showVoidModal, setShowVoidModal] = useState(false);
+  const [transactionToVoid, setTransactionToVoid] = useState<any>(null);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -631,15 +636,41 @@ export default function TransactionsPage() {
                           {transaction.cashier.name}
                         </td>
                         <td className="px-4 py-4 text-sm">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleViewDetail(transaction)}
-                            className="hover:bg-primary-100 hover:text-primary-700 transition-all"
-                          >
-                            <Eye size={16} className="mr-1" />
-                            Detail
-                          </Button>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleViewDetail(transaction)}
+                              className="hover:bg-primary-100 hover:text-primary-700 transition-all"
+                            >
+                              <Eye size={16} className="mr-1" />
+                              Detail
+                            </Button>
+                            {transaction.status !== 'VOIDED' && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setTransactionToVoid({
+                                    id: parseInt(transaction.id),
+                                    transactionCode: transaction.transactionCode,
+                                    totalAmount: transaction.totalAmount,
+                                    transactionDate: transaction.createdAt,
+                                  });
+                                  setShowVoidModal(true);
+                                }}
+                                className="hover:bg-red-100 hover:text-red-700 transition-all text-red-600"
+                              >
+                                <Ban size={16} className="mr-1" />
+                                Void
+                              </Button>
+                            )}
+                            {transaction.status === 'VOIDED' && (
+                              <Badge variant="destructive" className="text-xs">
+                                DIBATALKAN
+                              </Badge>
+                            )}
+                          </div>
                         </td>
                       </motion.tr>
                     ))}
@@ -828,6 +859,19 @@ export default function TransactionsPage() {
           </motion.div>
         </div>
       )}
+
+      {/* Void Transaction Modal */}
+      <VoidTransactionModal
+        isOpen={showVoidModal}
+        onClose={() => {
+          setShowVoidModal(false);
+          setTransactionToVoid(null);
+        }}
+        transaction={transactionToVoid}
+        onSuccess={() => {
+          fetchTransactions();
+        }}
+      />
     </div>
   );
 }
