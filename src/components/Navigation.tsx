@@ -1,51 +1,38 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { Menu, X, Zap } from 'lucide-react';
-import { useSession, signOut } from 'next-auth/react';
-import { Button } from './ui/Button';
-import { Container } from './ui/Container';
-import { motion, AnimatePresence } from 'framer-motion';
-import { AuthModal } from './auth/AuthModal';
+import React, { useState, useEffect } from "react";
+import { Menu, X, Zap } from "lucide-react";
+import { Button } from "./ui/Button";
+import { Container } from "./ui/Container";
+import { motion, AnimatePresence } from "framer-motion";
 
 export const Navigation: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authModalTab, setAuthModalTab] = useState<'login' | 'register'>('login');
-  const { data: session, status } = useSession();
 
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 10);
     };
 
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const handleOpenLogin = () => {
-    setAuthModalTab('login');
-    setAuthModalOpen(true);
-  };
-
-  const handleOpenRegister = () => {
-    setAuthModalTab('register');
-    setAuthModalOpen(true);
-  };
-
   const menuItems = [
-    { label: 'Fitur', href: '#fitur' },
-    { label: 'Harga', href: '#harga' },
-    { label: 'Tentang', href: '#tentang' },
-    { label: 'Kontak', href: '#kontak' },
+    { label: "Fitur", href: "#fitur" },
+    { label: "Harga", href: "#harga" },
+    { label: "Tentang", href: "#tentang" },
+    { label: "Kontak", href: "#kontak" },
   ];
 
   return (
     <>
       <nav
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-          isScrolled ? 'bg-white shadow-md py-3' : 'bg-white/95 backdrop-blur-sm py-4'
+          isScrolled
+            ? "bg-white shadow-md py-3"
+            : "bg-white/95 backdrop-blur-sm py-4"
         }`}
       >
         <Container>
@@ -75,36 +62,12 @@ export const Navigation: React.FC = () => {
 
             {/* Auth Buttons */}
             <div className="hidden md:flex items-center space-x-3">
-              {status === 'loading' ? (
-                <div className="text-sm text-gray-500">Loading...</div>
-              ) : session ? (
-                <>
-                  <span className="text-sm text-gray-700">
-                    Halo, <span className="font-semibold">{session.user.name}</span>
-                  </span>
-                  <Button
-                    variant="outline"
-                    onClick={() => window.location.href = '/dashboard'}
-                  >
-                    Dashboard
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    onClick={() => signOut({ callbackUrl: '/' })}
-                  >
-                    Logout
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button variant="ghost" onClick={handleOpenLogin}>
-                    Login
-                  </Button>
-                  <Button variant="default" onClick={handleOpenRegister}>
-                    Coba Gratis
-                  </Button>
-                </>
-              )}
+              <Button variant="ghost" onClick={() => {}}>
+                Login
+              </Button>
+              <Button variant="default" onClick={() => {}}>
+                Coba Gratis
+              </Button>
             </div>
 
             {/* Mobile Menu Button */}
@@ -113,7 +76,11 @@ export const Navigation: React.FC = () => {
               onClick={() => setIsOpen(!isOpen)}
               aria-label="Toggle menu"
             >
-              {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {isOpen ? (
+                <X className="w-6 h-6" />
+              ) : (
+                <Menu className="w-6 h-6" />
+              )}
             </button>
           </div>
 
@@ -122,7 +89,7 @@ export const Navigation: React.FC = () => {
             {isOpen && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
+                animate={{ opacity: 1, height: "auto" }}
                 exit={{ opacity: 0, height: 0 }}
                 transition={{ duration: 0.3 }}
                 className="md:hidden overflow-hidden"
@@ -138,46 +105,22 @@ export const Navigation: React.FC = () => {
                       {item.label}
                     </a>
                   ))}
-                  {session ? (
-                    <>
-                      <Button
-                        variant="outline"
-                        className="w-full"
-                        onClick={() => window.location.href = '/dashboard'}
-                      >
-                        Dashboard
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        className="w-full"
-                        onClick={() => signOut({ callbackUrl: '/' })}
-                      >
-                        Logout
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button variant="ghost" className="w-full" onClick={handleOpenLogin}>
-                        Login
-                      </Button>
-                      <Button variant="default" className="w-full" onClick={handleOpenRegister}>
-                        Coba Gratis
-                      </Button>
-                    </>
-                  )}
+                  <Button variant="ghost" className="w-full" onClick={() => {}}>
+                    Login
+                  </Button>
+                  <Button
+                    variant="default"
+                    className="w-full"
+                    onClick={() => {}}
+                  >
+                    Coba Gratis
+                  </Button>
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
         </Container>
       </nav>
-
-      {/* Auth Modal */}
-      <AuthModal
-        open={authModalOpen}
-        onOpenChange={setAuthModalOpen}
-        defaultTab={authModalTab}
-      />
     </>
   );
 };
